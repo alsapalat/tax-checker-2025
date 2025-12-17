@@ -14,15 +14,35 @@
         input[type="number"] {
             -moz-appearance: textfield;
         }
+        /* Privacy blur styles */
+        .privacy-blur .blur-content {
+            filter: blur(8px);
+            user-select: none;
+        }
+        .privacy-blur input[type="number"] {
+            filter: blur(8px);
+        }
+        .privacy-blur input[type="number"]:focus {
+            filter: none;
+        }
     </style>
 </head>
 <body class="bg-gray-100 min-h-screen">
     <div class="container mx-auto px-4 py-8 max-w-7xl">
         <!-- Header -->
         <header class="mb-8 relative">
-            <button onclick="loadMockData()" class="absolute right-0 top-0 text-xs bg-gray-200 hover:bg-gray-300 text-gray-600 px-3 py-1 rounded transition">
-                Load Sample Data
-            </button>
+            <div class="absolute right-0 top-0 flex items-center gap-3">
+                <!-- Privacy Toggle -->
+                <button onclick="togglePrivacy()" id="privacyToggle" class="flex items-center gap-1 text-xs bg-gray-700 hover:bg-gray-800 text-white px-3 py-1 rounded transition">
+                    <svg id="privacyIcon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path>
+                    </svg>
+                    <span id="privacyLabel">Show</span>
+                </button>
+                <button onclick="loadMockData()" class="text-xs bg-gray-200 hover:bg-gray-300 text-gray-600 px-3 py-1 rounded transition">
+                    Load Sample Data
+                </button>
+            </div>
             <h1 class="text-3xl font-bold text-gray-800 text-center">PH Tax Computation 2025</h1>
             <p class="text-gray-600 text-center mt-2">Track your monthly income and verify withholding tax accuracy</p>
         </header>
@@ -31,19 +51,19 @@
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
             <div class="bg-white rounded-lg shadow p-6">
                 <h3 class="text-sm font-medium text-gray-500 uppercase">Total Gross Income</h3>
-                <p id="totalGross" class="text-2xl font-bold text-gray-800 mt-2">₱0.00</p>
+                <p id="totalGross" class="text-2xl font-bold text-gray-800 mt-2 blur-content">₱0.00</p>
             </div>
             <div class="bg-white rounded-lg shadow p-6">
                 <h3 class="text-sm font-medium text-gray-500 uppercase">Total Tax Paid</h3>
-                <p id="totalPaid" class="text-2xl font-bold text-gray-800 mt-2">₱0.00</p>
+                <p id="totalPaid" class="text-2xl font-bold text-gray-800 mt-2 blur-content">₱0.00</p>
             </div>
             <div class="bg-white rounded-lg shadow p-6">
                 <h3 class="text-sm font-medium text-gray-500 uppercase">Total Computed Tax</h3>
-                <p id="totalComputed" class="text-2xl font-bold text-gray-800 mt-2">₱0.00</p>
+                <p id="totalComputed" class="text-2xl font-bold text-gray-800 mt-2 blur-content">₱0.00</p>
             </div>
             <div class="bg-white rounded-lg shadow p-6">
                 <h3 class="text-sm font-medium text-gray-500 uppercase">Total Variance</h3>
-                <p id="totalVariance" class="text-2xl font-bold mt-2">₱0.00</p>
+                <p id="totalVariance" class="text-2xl font-bold mt-2 blur-content">₱0.00</p>
                 <p id="varianceLabel" class="text-sm text-gray-500"></p>
             </div>
         </div>
@@ -155,13 +175,14 @@
 
         <!-- Monthly Table -->
         <div class="bg-white rounded-lg shadow overflow-x-auto">
-            <table class="w-full min-w-[1200px]">
+            <table class="w-full min-w-[1400px]">
                 <thead class="bg-gray-50">
                     <tr>
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Month</th>
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Base Salary</th>
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">OT (+)</th>
-                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Bonus (+)</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Taxable Bonus (+)</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider bg-gray-100">Non-Taxable Bonus</th>
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Contributions (-)</th>
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider bg-blue-50">Taxable Income</th>
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider bg-blue-50">Computed Tax</th>
@@ -256,7 +277,8 @@
                 month,
                 baseSalary: 0,
                 ot: 0,
-                bonus: 0,
+                bonus: 0,              // Taxable bonus
+                nonTaxableBonus: 0,    // Non-taxable (e.g., first 90k of 13th month)
                 contributions: 0,
                 actualTax: 0,
                 remarks: ''
@@ -303,19 +325,24 @@
                                value="${row.bonus || ''}" placeholder="0"
                                class="w-24 px-2 py-1 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
                     </td>
+                    <td class="px-4 py-2 bg-gray-50">
+                        <input type="number" data-index="${index}" data-field="nonTaxableBonus"
+                               value="${row.nonTaxableBonus || ''}" placeholder="0"
+                               class="w-24 px-2 py-1 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-gray-50">
+                    </td>
                     <td class="px-4 py-2">
                         <input type="number" data-index="${index}" data-field="contributions"
                                value="${row.contributions || ''}" placeholder="0"
                                class="w-28 px-2 py-1 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
                     </td>
-                    <td class="px-4 py-3 bg-blue-50 font-medium taxable-income"></td>
-                    <td class="px-4 py-3 bg-blue-50 font-medium computed-tax"></td>
+                    <td class="px-4 py-3 bg-blue-50 font-medium taxable-income blur-content"></td>
+                    <td class="px-4 py-3 bg-blue-50 font-medium computed-tax blur-content"></td>
                     <td class="px-4 py-2">
                         <input type="number" data-index="${index}" data-field="actualTax"
                                value="${row.actualTax || ''}" placeholder="0"
                                class="w-28 px-2 py-1 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
                     </td>
-                    <td class="px-4 py-3 font-medium variance-cell"></td>
+                    <td class="px-4 py-3 font-medium variance-cell blur-content"></td>
                     <td class="px-4 py-2">
                         <input type="text" data-index="${index}" data-field="remarks"
                                value="${row.remarks}" placeholder="Notes..."
@@ -361,7 +388,7 @@
                                          variance < 0 ? 'text-red-600 bg-red-50' : '';
                     const varianceText = variance > 0 ? `+${formatCurrency(variance)}` : formatCurrency(variance);
 
-                    varianceCell.className = `px-4 py-3 font-medium variance-cell ${varianceClass}`;
+                    varianceCell.className = `px-4 py-3 font-medium variance-cell blur-content ${varianceClass}`;
                     varianceCell.textContent = varianceText;
                 }
             });
@@ -422,7 +449,7 @@
         // Export to CSV
         function exportToCSV() {
             const data = getData();
-            const headers = ['Month', 'Base Salary', 'OT', 'Bonus', 'Contributions', 'Taxable Income', 'Computed Tax', 'Actual Tax', 'Variance', 'Remarks'];
+            const headers = ['Month', 'Base Salary', 'OT', 'Taxable Bonus', 'Non-Taxable Bonus', 'Contributions', 'Taxable Income', 'Computed Tax', 'Actual Tax', 'Variance', 'Remarks'];
 
             const rows = data.map(row => {
                 const { taxableIncome, computedTax, variance } = calculateRow(row);
@@ -431,6 +458,7 @@
                     row.baseSalary,
                     row.ot,
                     row.bonus,
+                    row.nonTaxableBonus || 0,
                     row.contributions,
                     taxableIncome.toFixed(2),
                     computedTax.toFixed(2),
@@ -456,18 +484,18 @@
 
         function loadMockData() {
             const mockData = [
-                { month: 'Jan', baseSalary: 45000, ot: 2500, bonus: 0, contributions: 2000, actualTax: 5765, remarks: 'Dec 26 - Jan 10; Jan 11 - Jan 25' },
-                { month: 'Feb', baseSalary: 45000, ot: 1800, bonus: 0, contributions: 2000, actualTax: 5625, remarks: '' },
-                { month: 'Mar', baseSalary: 45000, ot: 3200, bonus: 0, contributions: 2000, actualTax: 5905, remarks: '' },
-                { month: 'Apr', baseSalary: 48000, ot: 1500, bonus: 0, contributions: 2100, actualTax: 6285, remarks: 'Salary adjustment' },
-                { month: 'May', baseSalary: 48000, ot: 2000, bonus: 0, contributions: 2100, actualTax: 6385, remarks: '' },
-                { month: 'Jun', baseSalary: 48000, ot: 1200, bonus: 24000, contributions: 2100, actualTax: 10785, remarks: '13th month (mid-year)' },
-                { month: 'Jul', baseSalary: 48000, ot: 2800, bonus: 0, contributions: 2100, actualTax: 6545, remarks: '' },
-                { month: 'Aug', baseSalary: 48000, ot: 1600, bonus: 0, contributions: 2100, actualTax: 6305, remarks: '' },
-                { month: 'Sep', baseSalary: 48000, ot: 2200, bonus: 0, contributions: 2100, actualTax: 6425, remarks: '' },
-                { month: 'Oct', baseSalary: 50000, ot: 1800, bonus: 0, contributions: 2200, actualTax: 6785, remarks: 'Promotion' },
-                { month: 'Nov', baseSalary: 50000, ot: 2500, bonus: 0, contributions: 2200, actualTax: 6925, remarks: '' },
-                { month: 'Dec', baseSalary: 50000, ot: 1000, bonus: 50000, contributions: 2200, actualTax: 16525, remarks: '13th month + Christmas bonus' }
+                { month: 'Jan', baseSalary: 45000, ot: 2500, bonus: 0, nonTaxableBonus: 0, contributions: 2000, actualTax: 5765, remarks: 'Dec 26 - Jan 10; Jan 11 - Jan 25' },
+                { month: 'Feb', baseSalary: 45000, ot: 1800, bonus: 0, nonTaxableBonus: 0, contributions: 2000, actualTax: 5625, remarks: '' },
+                { month: 'Mar', baseSalary: 45000, ot: 3200, bonus: 0, nonTaxableBonus: 0, contributions: 2000, actualTax: 5905, remarks: '' },
+                { month: 'Apr', baseSalary: 48000, ot: 1500, bonus: 0, nonTaxableBonus: 0, contributions: 2100, actualTax: 6285, remarks: 'Salary adjustment' },
+                { month: 'May', baseSalary: 48000, ot: 2000, bonus: 0, nonTaxableBonus: 0, contributions: 2100, actualTax: 6385, remarks: '' },
+                { month: 'Jun', baseSalary: 48000, ot: 1200, bonus: 24000, nonTaxableBonus: 45000, contributions: 2100, actualTax: 10785, remarks: '13th month (mid-year)' },
+                { month: 'Jul', baseSalary: 48000, ot: 2800, bonus: 0, nonTaxableBonus: 0, contributions: 2100, actualTax: 6545, remarks: '' },
+                { month: 'Aug', baseSalary: 48000, ot: 1600, bonus: 0, nonTaxableBonus: 0, contributions: 2100, actualTax: 6305, remarks: '' },
+                { month: 'Sep', baseSalary: 48000, ot: 2200, bonus: 0, nonTaxableBonus: 0, contributions: 2100, actualTax: 6425, remarks: '' },
+                { month: 'Oct', baseSalary: 50000, ot: 1800, bonus: 0, nonTaxableBonus: 0, contributions: 2200, actualTax: 6785, remarks: 'Promotion' },
+                { month: 'Nov', baseSalary: 50000, ot: 2500, bonus: 0, nonTaxableBonus: 0, contributions: 2200, actualTax: 6925, remarks: '' },
+                { month: 'Dec', baseSalary: 50000, ot: 1000, bonus: 50000, nonTaxableBonus: 45000, contributions: 2200, actualTax: 16525, remarks: '13th month + Christmas bonus' }
             ];
 
             saveData(mockData);
@@ -595,7 +623,12 @@
                 philhealth: /(?:PHIC|PhilHealth)\s*contributions?[:\s]*([0-9,.-]+)/i,
                 pagibig: /(?:HDMF|Pag-?IBIG)\s*contributions?[:\s]*([0-9,.-]+)/i,
                 withholdingTax: /Withholding\s*Tax[:\s-]*([0-9,.-]+)/i,
-                netPay: /NET\s*PAY[₱\s]*([0-9,.-]+)/i
+                netPay: /NET\s*PAY[₱\s]*([0-9,.-]+)/i,
+                // Taxable 13th month (excludes NonTaxable)
+                thirteenthMonthTaxable: /13th\s*Month\s*Pay(?:\s*and\s*bonuses?)(?!\s*\(NonTaxable\))[:\s]*([0-9,.-]+)/i,
+                // Non-taxable 13th month
+                thirteenthMonthNonTaxable: /13th\s*Month\s*Pay\s*\(NonTaxable\)[:\s]*([0-9,.-]+)/i,
+                bonus: /(?:^|\n)Bonus(?:es)?[:\s]*([0-9,.-]+)/i
             };
 
             const parsed = {};
@@ -604,20 +637,45 @@
                 parsed[key] = match ? parseAmount(match[1]) : 0;
             }
 
+            // Special handling for Leave Conversion (may appear multiple times)
+            // Taxable leave conversion (excludes NonTaxable)
+            let leaveConversionTaxable = 0;
+            const leaveMatchesTaxable = text.matchAll(/Leave\s*Conversion(?!\s*\(NonTaxable\))[:\s]*([0-9,.-]+)/gi);
+            for (const match of leaveMatchesTaxable) {
+                leaveConversionTaxable += parseAmount(match[1]);
+            }
+
+            // Non-taxable leave conversion
+            let leaveConversionNonTaxable = 0;
+            const leaveMatchesNonTaxable = text.matchAll(/Leave\s*Conversion\s*\(NonTaxable\)[:\s]*([0-9,.-]+)/gi);
+            for (const match of leaveMatchesNonTaxable) {
+                leaveConversionNonTaxable += parseAmount(match[1]);
+            }
+
             // Calculate totals
             const totalContributions = parsed.sss + parsed.philhealth + parsed.pagibig;
             const totalOT = parsed.overtime + parsed.holidayPremium + parsed.nightDiff;
 
-            // Use Period's Salary or fallback to Total Basic Pay calculation
+            // Sum taxable bonus items
+            const taxableBonus = (parsed.thirteenthMonthTaxable || 0) +
+                                 leaveConversionTaxable +
+                                 (parsed.bonus || 0);
+
+            // Sum non-taxable bonus items
+            const nonTaxableBonus = (parsed.thirteenthMonthNonTaxable || 0) +
+                                    leaveConversionNonTaxable;
+
+            // Use Period's Salary - DON'T fallback to totalEarnings if bonus items exist
             let baseSalary = parsed.baseSalary;
-            if (!baseSalary && parsed.totalEarnings) {
+            if (!baseSalary && parsed.totalEarnings && !taxableBonus && !nonTaxableBonus) {
                 baseSalary = parsed.totalEarnings - totalOT;
             }
 
             parsedPayslipData = {
                 baseSalary: baseSalary,
                 ot: totalOT,
-                bonus: 0, // Bonus typically not in regular payslip
+                bonus: taxableBonus,
+                nonTaxableBonus: nonTaxableBonus,
                 contributions: totalContributions,
                 actualTax: parsed.withholdingTax,
                 coverage: coverageStr,
@@ -644,6 +702,10 @@
                         <div class="font-medium">${formatCurrency(parsedPayslipData.baseSalary)}</div>
                         <div class="text-gray-600">OT/Premiums:</div>
                         <div class="font-medium">${formatCurrency(parsedPayslipData.ot)}</div>
+                        <div class="text-gray-600">Taxable Bonus:</div>
+                        <div class="font-medium">${formatCurrency(parsedPayslipData.bonus)}</div>
+                        <div class="text-gray-600">Non-Taxable Bonus:</div>
+                        <div class="font-medium text-gray-500">${formatCurrency(parsedPayslipData.nonTaxableBonus)}</div>
                         <div class="text-gray-600">Contributions (SSS/PHIC/HDMF):</div>
                         <div class="font-medium">${formatCurrency(parsedPayslipData.contributions)}</div>
                         <div class="text-gray-600">Withholding Tax:</div>
@@ -717,6 +779,14 @@
                     <div>${formatCurrency(existingRow.ot)}</div>
                     <div class="text-blue-600">${formatCurrency(parsedPayslipData.ot)}</div>
 
+                    <div>Taxable Bonus</div>
+                    <div>${formatCurrency(existingRow.bonus)}</div>
+                    <div class="text-blue-600">${formatCurrency(parsedPayslipData.bonus)}</div>
+
+                    <div>Non-Taxable Bonus</div>
+                    <div>${formatCurrency(existingRow.nonTaxableBonus || 0)}</div>
+                    <div class="text-gray-500">${formatCurrency(parsedPayslipData.nonTaxableBonus)}</div>
+
                     <div>Contributions</div>
                     <div>${formatCurrency(existingRow.contributions)}</div>
                     <div class="text-blue-600">${formatCurrency(parsedPayslipData.contributions)}</div>
@@ -746,6 +816,8 @@
             if (mode === 'replace') {
                 data[monthIndex].baseSalary = parsedPayslipData.baseSalary;
                 data[monthIndex].ot = parsedPayslipData.ot;
+                data[monthIndex].bonus = parsedPayslipData.bonus;
+                data[monthIndex].nonTaxableBonus = parsedPayslipData.nonTaxableBonus;
                 data[monthIndex].contributions = parsedPayslipData.contributions;
                 data[monthIndex].actualTax = parsedPayslipData.actualTax;
                 if (parsedPayslipData.coverage) {
@@ -754,6 +826,8 @@
             } else if (mode === 'append') {
                 data[monthIndex].baseSalary += parsedPayslipData.baseSalary;
                 data[monthIndex].ot += parsedPayslipData.ot;
+                data[monthIndex].bonus += parsedPayslipData.bonus;
+                data[monthIndex].nonTaxableBonus = (data[monthIndex].nonTaxableBonus || 0) + parsedPayslipData.nonTaxableBonus;
                 data[monthIndex].contributions += parsedPayslipData.contributions;
                 data[monthIndex].actualTax += parsedPayslipData.actualTax;
                 if (parsedPayslipData.coverage) {
@@ -769,8 +843,38 @@
             closePayslipModal();
         }
 
+        // ============ Privacy Toggle ============
+
+        let isPrivacyMode = true;
+
+        function togglePrivacy() {
+            isPrivacyMode = !isPrivacyMode;
+            applyPrivacyMode();
+        }
+
+        function applyPrivacyMode() {
+            const container = document.querySelector('.container');
+            const label = document.getElementById('privacyLabel');
+            const icon = document.getElementById('privacyIcon');
+
+            if (isPrivacyMode) {
+                container.classList.add('privacy-blur');
+                label.textContent = 'Show';
+                // Eye-off icon
+                icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path>';
+            } else {
+                container.classList.remove('privacy-blur');
+                label.textContent = 'Hide';
+                // Eye icon
+                icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>';
+            }
+        }
+
         // Initialize
-        document.addEventListener('DOMContentLoaded', renderTable);
+        document.addEventListener('DOMContentLoaded', () => {
+            renderTable();
+            applyPrivacyMode(); // Apply default blur on load
+        });
     </script>
 </body>
 </html>
