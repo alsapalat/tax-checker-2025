@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PH Tax Computation 2025</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <div class="container mx-auto px-4 py-8 max-w-7xl">
+        <!-- Header -->
+        <header class="mb-8 relative">
+            <button onclick="loadMockData()" class="absolute right-0 top-0 text-xs bg-gray-200 hover:bg-gray-300 text-gray-600 px-3 py-1 rounded transition">
+                Load Sample Data
+            </button>
+            <h1 class="text-3xl font-bold text-gray-800 text-center">PH Tax Computation 2025</h1>
+            <p class="text-gray-600 text-center mt-2">Track your monthly income and verify withholding tax accuracy</p>
+        </header>
+
+        <!-- Year-to-Date Summary Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+            <div class="bg-white rounded-lg shadow p-6">
+                <h3 class="text-sm font-medium text-gray-500 uppercase">Total Gross Income</h3>
+                <p id="totalGross" class="text-2xl font-bold text-gray-800 mt-2">₱0.00</p>
+            </div>
+            <div class="bg-white rounded-lg shadow p-6">
+                <h3 class="text-sm font-medium text-gray-500 uppercase">Total Tax Paid</h3>
+                <p id="totalPaid" class="text-2xl font-bold text-gray-800 mt-2">₱0.00</p>
+            </div>
+            <div class="bg-white rounded-lg shadow p-6">
+                <h3 class="text-sm font-medium text-gray-500 uppercase">Total Computed Tax</h3>
+                <p id="totalComputed" class="text-2xl font-bold text-gray-800 mt-2">₱0.00</p>
+            </div>
+            <div class="bg-white rounded-lg shadow p-6">
+                <h3 class="text-sm font-medium text-gray-500 uppercase">Total Variance</h3>
+                <p id="totalVariance" class="text-2xl font-bold mt-2">₱0.00</p>
+                <p id="varianceLabel" class="text-sm text-gray-500"></p>
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex flex-wrap gap-4 mb-6">
+            <button onclick="resetData()" class="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg transition">
+                Reset All
+            </button>
+            <button onclick="openPayslipModal()" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg transition">
+                Parse Payslip
+            </button>
+            <button onclick="exportToCSV()" class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg transition">
+                Export to CSV
+            </button>
+        </div>
+
+        <!-- Payslip Parse Modal -->
+        <div id="payslipModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+            <div class="bg-white rounded-lg shadow-xl max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+                <div class="p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-xl font-semibold text-gray-800">Parse Payslip</h2>
+                        <button onclick="closePayslipModal()" class="text-gray-500 hover:text-gray-700">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                            </svg>
+                        </button>
+                    </div>
+
+                    <!-- Step 1: Paste payslip -->
+                    <div id="parseStep1">
+                        <p class="text-gray-600 mb-4">Paste your payslip text below to automatically extract salary details.</p>
+                        <textarea id="payslipText" rows="12" placeholder="Paste your payslip text here..."
+                            class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-mono text-sm"></textarea>
+                        <div class="flex justify-end gap-3 mt-4">
+                            <button onclick="closePayslipModal()" class="px-4 py-2 text-gray-600 hover:text-gray-800 transition">
+                                Cancel
+                            </button>
+                            <button onclick="parsePayslip()" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg transition">
+                                Parse
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Step 2: Review parsed data -->
+                    <div id="parseStep2" class="hidden">
+                        <div id="parsedPreview" class="mb-4"></div>
+
+                        <!-- Month Selection (always shown) -->
+                        <div class="mb-4">
+                            <div id="detectedCoverageInfo" class="hidden mb-2">
+                                <p class="text-sm text-gray-600">
+                                    Detected coverage: <span id="detectedCoverage" class="font-medium"></span>
+                                </p>
+                            </div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">
+                                Target month:
+                            </label>
+                            <select id="targetMonthSelect" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500">
+                                <option value="0">January</option>
+                                <option value="1">February</option>
+                                <option value="2">March</option>
+                                <option value="3">April</option>
+                                <option value="4">May</option>
+                                <option value="5">June</option>
+                                <option value="6">July</option>
+                                <option value="7">August</option>
+                                <option value="8">September</option>
+                                <option value="9">October</option>
+                                <option value="10">November</option>
+                                <option value="11">December</option>
+                            </select>
+                            <p id="monthHint" class="text-xs text-gray-500 mt-1 hidden">Auto-detected from coverage period. You can change it if needed.</p>
+                        </div>
+
+                        <div class="flex justify-end gap-3 mt-4">
+                            <button onclick="backToStep1()" class="px-4 py-2 text-gray-600 hover:text-gray-800 transition">
+                                Back
+                            </button>
+                            <button onclick="applyParsedData()" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg transition">
+                                Apply to Table
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Step 3: Replace or Append confirmation -->
+                    <div id="parseStep3" class="hidden">
+                        <p class="text-gray-600 mb-4">
+                            The selected month (<span id="confirmMonth" class="font-medium"></span>) already has data.
+                            How would you like to proceed?
+                        </p>
+                        <div id="existingDataPreview" class="bg-gray-50 rounded-lg p-4 mb-4 text-sm"></div>
+                        <div class="flex justify-end gap-3 mt-4">
+                            <button onclick="backToStep2()" class="px-4 py-2 text-gray-600 hover:text-gray-800 transition">
+                                Back
+                            </button>
+                            <button onclick="confirmApply('replace')" class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg transition">
+                                Replace
+                            </button>
+                            <button onclick="confirmApply('append')" class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg transition">
+                                Add to Existing
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Monthly Table -->
+        <div class="bg-white rounded-lg shadow overflow-x-auto">
+            <table class="w-full min-w-[1200px]">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Month</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Base Salary</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">OT (+)</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Bonus (+)</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Contributions (-)</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider bg-blue-50">Taxable Income</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider bg-blue-50">Computed Tax</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actual Tax</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Variance</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Remarks</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody" class="divide-y divide-gray-200">
+                    <!-- Rows will be generated by JavaScript -->
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Tax Bracket Reference -->
+        <div class="mt-8 bg-white rounded-lg shadow p-6">
+            <h2 class="text-lg font-semibold text-gray-800 mb-4">2025 BIR Monthly Tax Brackets (Reference)</h2>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Monthly Taxable Income</th>
+                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Tax Rate</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-200">
+                        <tr><td class="px-4 py-2">₱0 - ₱20,833</td><td class="px-4 py-2">0%</td></tr>
+                        <tr><td class="px-4 py-2">₱20,833 - ₱33,333</td><td class="px-4 py-2">15% of excess over ₱20,833</td></tr>
+                        <tr><td class="px-4 py-2">₱33,333 - ₱66,667</td><td class="px-4 py-2">₱1,875 + 20% of excess over ₱33,333</td></tr>
+                        <tr><td class="px-4 py-2">₱66,667 - ₱166,667</td><td class="px-4 py-2">₱8,541.67 + 25% of excess over ₱66,667</td></tr>
+                        <tr><td class="px-4 py-2">₱166,667 - ₱666,667</td><td class="px-4 py-2">₱33,541.67 + 30% of excess over ₱166,667</td></tr>
+                        <tr><td class="px-4 py-2">Over ₱666,667</td><td class="px-4 py-2">₱183,541.67 + 35% of excess over ₱666,667</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <footer class="mt-8 text-center text-gray-500 text-sm">
+            <p>Based on BIR 2025 Tax Rates (TRAIN Law). For reference only.</p>
+        </footer>
+    </div>
+
+    <script>
+        const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const STORAGE_KEY = 'phTaxData2025';
+
+        // BIR 2025 Monthly Tax Brackets (derived from annual rates)
+        const TAX_BRACKETS = [
+            { min: 0, max: 20833.33, fixed: 0, rate: 0, excess: 0 },
+            { min: 20833.33, max: 33333.33, fixed: 0, rate: 0.15, excess: 20833.33 },
+            { min: 33333.33, max: 66666.67, fixed: 1875, rate: 0.20, excess: 33333.33 },
+            { min: 66666.67, max: 166666.67, fixed: 8541.67, rate: 0.25, excess: 66666.67 },
+            { min: 166666.67, max: 666666.67, fixed: 33541.67, rate: 0.30, excess: 166666.67 },
+            { min: 666666.67, max: Infinity, fixed: 183541.67, rate: 0.35, excess: 666666.67 }
+        ];
+
+        // Compute tax based on monthly taxable income
+        function computeTax(taxableIncome) {
+            if (taxableIncome <= 0) return 0;
+
+            for (const bracket of TAX_BRACKETS) {
+                if (taxableIncome <= bracket.max) {
+                    return bracket.fixed + (taxableIncome - bracket.excess) * bracket.rate;
+                }
+            }
+
+            // Should never reach here, but fallback to highest bracket
+            const lastBracket = TAX_BRACKETS[TAX_BRACKETS.length - 1];
+            return lastBracket.fixed + (taxableIncome - lastBracket.excess) * lastBracket.rate;
+        }
+
+        // Format number as Philippine Peso
+        function formatCurrency(amount) {
+            return '₱' + amount.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        // Parse currency input to number
+        function parseNumber(value) {
+            const num = parseFloat(value) || 0;
+            return Math.max(0, num);
+        }
+
+        // Get data from sessionStorage
+        function getData() {
+            const stored = sessionStorage.getItem(STORAGE_KEY);
+            if (stored) {
+                return JSON.parse(stored);
+            }
+            // Initialize with 12 months
+            return MONTHS.map(month => ({
+                month,
+                baseSalary: 0,
+                ot: 0,
+                bonus: 0,
+                contributions: 0,
+                actualTax: 0,
+                remarks: ''
+            }));
+        }
+
+        // Save data to sessionStorage
+        function saveData(data) {
+            sessionStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        }
+
+        // Calculate row values
+        function calculateRow(row) {
+            const taxableIncome = row.baseSalary + row.ot + row.bonus - row.contributions;
+            const computedTax = computeTax(taxableIncome);
+            const variance = row.actualTax - computedTax;
+            return { taxableIncome, computedTax, variance };
+        }
+
+        // Render the table (initial render only)
+        function renderTable() {
+            const data = getData();
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = '';
+
+            data.forEach((row, index) => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-gray-50';
+                tr.dataset.rowIndex = index;
+                tr.innerHTML = `
+                    <td class="px-4 py-3 font-medium text-gray-900">${row.month}</td>
+                    <td class="px-4 py-2">
+                        <input type="number" data-index="${index}" data-field="baseSalary"
+                               value="${row.baseSalary || ''}" placeholder="0"
+                               class="w-28 px-2 py-1 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                    </td>
+                    <td class="px-4 py-2">
+                        <input type="number" data-index="${index}" data-field="ot"
+                               value="${row.ot || ''}" placeholder="0"
+                               class="w-24 px-2 py-1 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                    </td>
+                    <td class="px-4 py-2">
+                        <input type="number" data-index="${index}" data-field="bonus"
+                               value="${row.bonus || ''}" placeholder="0"
+                               class="w-24 px-2 py-1 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                    </td>
+                    <td class="px-4 py-2">
+                        <input type="number" data-index="${index}" data-field="contributions"
+                               value="${row.contributions || ''}" placeholder="0"
+                               class="w-28 px-2 py-1 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                    </td>
+                    <td class="px-4 py-3 bg-blue-50 font-medium taxable-income"></td>
+                    <td class="px-4 py-3 bg-blue-50 font-medium computed-tax"></td>
+                    <td class="px-4 py-2">
+                        <input type="number" data-index="${index}" data-field="actualTax"
+                               value="${row.actualTax || ''}" placeholder="0"
+                               class="w-28 px-2 py-1 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                    </td>
+                    <td class="px-4 py-3 font-medium variance-cell"></td>
+                    <td class="px-4 py-2">
+                        <input type="text" data-index="${index}" data-field="remarks"
+                               value="${row.remarks}" placeholder="Notes..."
+                               class="w-32 px-2 py-1 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            // Add event listeners to inputs using event delegation
+            tbody.addEventListener('input', handleInputChange);
+
+            // Initial calculation
+            updateCalculations();
+        }
+
+        // Update only the computed values (without re-rendering inputs)
+        function updateCalculations() {
+            const data = getData();
+            const tbody = document.getElementById('tableBody');
+            const rows = tbody.querySelectorAll('tr');
+
+            let totalGross = 0;
+            let totalPaid = 0;
+            let totalComputed = 0;
+
+            data.forEach((row, index) => {
+                const { taxableIncome, computedTax, variance } = calculateRow(row);
+                const grossIncome = row.baseSalary + row.ot + row.bonus;
+
+                totalGross += grossIncome;
+                totalPaid += row.actualTax;
+                totalComputed += computedTax;
+
+                const tr = rows[index];
+                if (tr) {
+                    // Update computed cells only
+                    tr.querySelector('.taxable-income').textContent = formatCurrency(taxableIncome);
+                    tr.querySelector('.computed-tax').textContent = formatCurrency(computedTax);
+
+                    const varianceCell = tr.querySelector('.variance-cell');
+                    const varianceClass = variance > 0 ? 'text-green-600 bg-green-50' :
+                                         variance < 0 ? 'text-red-600 bg-red-50' : '';
+                    const varianceText = variance > 0 ? `+${formatCurrency(variance)}` : formatCurrency(variance);
+
+                    varianceCell.className = `px-4 py-3 font-medium variance-cell ${varianceClass}`;
+                    varianceCell.textContent = varianceText;
+                }
+            });
+
+            // Update summary cards
+            const totalVariance = totalPaid - totalComputed;
+            document.getElementById('totalGross').textContent = formatCurrency(totalGross);
+            document.getElementById('totalPaid').textContent = formatCurrency(totalPaid);
+            document.getElementById('totalComputed').textContent = formatCurrency(totalComputed);
+
+            const varianceEl = document.getElementById('totalVariance');
+            const varianceLabelEl = document.getElementById('varianceLabel');
+
+            if (totalVariance > 0) {
+                varianceEl.textContent = '+' + formatCurrency(totalVariance);
+                varianceEl.className = 'text-2xl font-bold mt-2 text-green-600';
+                varianceLabelEl.textContent = '(Overpaid - potential refund)';
+                varianceLabelEl.className = 'text-sm text-green-600';
+            } else if (totalVariance < 0) {
+                varianceEl.textContent = formatCurrency(totalVariance);
+                varianceEl.className = 'text-2xl font-bold mt-2 text-red-600';
+                varianceLabelEl.textContent = '(Underpaid - may owe more)';
+                varianceLabelEl.className = 'text-sm text-red-600';
+            } else {
+                varianceEl.textContent = formatCurrency(0);
+                varianceEl.className = 'text-2xl font-bold mt-2 text-gray-800';
+                varianceLabelEl.textContent = '(Exact match)';
+                varianceLabelEl.className = 'text-sm text-gray-500';
+            }
+        }
+
+        // Handle input changes (without re-rendering)
+        function handleInputChange(e) {
+            if (!e.target.matches('input')) return;
+
+            const index = parseInt(e.target.dataset.index);
+            const field = e.target.dataset.field;
+            const data = getData();
+
+            if (field === 'remarks') {
+                data[index][field] = e.target.value;
+            } else {
+                data[index][field] = parseNumber(e.target.value);
+            }
+
+            saveData(data);
+            updateCalculations();
+        }
+
+        // Reset all data
+        function resetData() {
+            if (confirm('Are you sure you want to reset all data? This cannot be undone.')) {
+                sessionStorage.removeItem(STORAGE_KEY);
+                renderTable();
+            }
+        }
+
+        // Export to CSV
+        function exportToCSV() {
+            const data = getData();
+            const headers = ['Month', 'Base Salary', 'OT', 'Bonus', 'Contributions', 'Taxable Income', 'Computed Tax', 'Actual Tax', 'Variance', 'Remarks'];
+
+            const rows = data.map(row => {
+                const { taxableIncome, computedTax, variance } = calculateRow(row);
+                return [
+                    row.month,
+                    row.baseSalary,
+                    row.ot,
+                    row.bonus,
+                    row.contributions,
+                    taxableIncome.toFixed(2),
+                    computedTax.toFixed(2),
+                    row.actualTax,
+                    variance.toFixed(2),
+                    `"${row.remarks.replace(/"/g, '""')}"`
+                ].join(',');
+            });
+
+            const csv = [headers.join(','), ...rows].join('\n');
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = URL.createObjectURL(blob);
+
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `tax-computation-2025-${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+
+            URL.revokeObjectURL(url);
+        }
+
+        // ============ Mock Data Function ============
+
+        function loadMockData() {
+            const mockData = [
+                { month: 'Jan', baseSalary: 45000, ot: 2500, bonus: 0, contributions: 2000, actualTax: 5765, remarks: 'Dec 26 - Jan 10; Jan 11 - Jan 25' },
+                { month: 'Feb', baseSalary: 45000, ot: 1800, bonus: 0, contributions: 2000, actualTax: 5625, remarks: '' },
+                { month: 'Mar', baseSalary: 45000, ot: 3200, bonus: 0, contributions: 2000, actualTax: 5905, remarks: '' },
+                { month: 'Apr', baseSalary: 48000, ot: 1500, bonus: 0, contributions: 2100, actualTax: 6285, remarks: 'Salary adjustment' },
+                { month: 'May', baseSalary: 48000, ot: 2000, bonus: 0, contributions: 2100, actualTax: 6385, remarks: '' },
+                { month: 'Jun', baseSalary: 48000, ot: 1200, bonus: 24000, contributions: 2100, actualTax: 10785, remarks: '13th month (mid-year)' },
+                { month: 'Jul', baseSalary: 48000, ot: 2800, bonus: 0, contributions: 2100, actualTax: 6545, remarks: '' },
+                { month: 'Aug', baseSalary: 48000, ot: 1600, bonus: 0, contributions: 2100, actualTax: 6305, remarks: '' },
+                { month: 'Sep', baseSalary: 48000, ot: 2200, bonus: 0, contributions: 2100, actualTax: 6425, remarks: '' },
+                { month: 'Oct', baseSalary: 50000, ot: 1800, bonus: 0, contributions: 2200, actualTax: 6785, remarks: 'Promotion' },
+                { month: 'Nov', baseSalary: 50000, ot: 2500, bonus: 0, contributions: 2200, actualTax: 6925, remarks: '' },
+                { month: 'Dec', baseSalary: 50000, ot: 1000, bonus: 50000, contributions: 2200, actualTax: 16525, remarks: '13th month + Christmas bonus' }
+            ];
+
+            saveData(mockData);
+            renderTable();
+        }
+
+        // ============ Payslip Parser Functions ============
+
+        // Store parsed data temporarily
+        let parsedPayslipData = null;
+        let detectedMonthIndex = null;
+
+        // Month name mappings
+        const MONTH_NAMES = {
+            'jan': 0, 'january': 0,
+            'feb': 1, 'february': 1,
+            'mar': 2, 'march': 2,
+            'apr': 3, 'april': 3,
+            'may': 4,
+            'jun': 5, 'june': 5,
+            'jul': 6, 'july': 6,
+            'aug': 7, 'august': 7,
+            'sep': 8, 'sept': 8, 'september': 8,
+            'oct': 9, 'october': 9,
+            'nov': 10, 'november': 10,
+            'dec': 11, 'december': 11
+        };
+
+        function openPayslipModal() {
+            document.getElementById('payslipModal').classList.remove('hidden');
+            document.getElementById('payslipModal').classList.add('flex');
+            resetModalSteps();
+        }
+
+        function closePayslipModal() {
+            document.getElementById('payslipModal').classList.add('hidden');
+            document.getElementById('payslipModal').classList.remove('flex');
+            document.getElementById('payslipText').value = '';
+            parsedPayslipData = null;
+            detectedMonthIndex = null;
+        }
+
+        function resetModalSteps() {
+            document.getElementById('parseStep1').classList.remove('hidden');
+            document.getElementById('parseStep2').classList.add('hidden');
+            document.getElementById('parseStep3').classList.add('hidden');
+        }
+
+        function backToStep1() {
+            document.getElementById('parseStep1').classList.remove('hidden');
+            document.getElementById('parseStep2').classList.add('hidden');
+        }
+
+        function backToStep2() {
+            document.getElementById('parseStep2').classList.remove('hidden');
+            document.getElementById('parseStep3').classList.add('hidden');
+        }
+
+        // Parse coverage date string to determine target month
+        // Format: "Dec 26 to Jan 10, 2025" or "Jan 11 to Jan 25, 2025"
+        function parseCoverageDate(coverageStr) {
+            if (!coverageStr) return null;
+
+            // Pattern: Month Day to Month Day, Year
+            const pattern = /(\w+)\s+(\d+)\s+to\s+(\w+)\s+(\d+),?\s*(\d{4})?/i;
+            const match = coverageStr.match(pattern);
+
+            if (!match) return null;
+
+            const startMonth = match[1].toLowerCase();
+            const startDay = parseInt(match[2]);
+            const endMonth = match[3].toLowerCase();
+            const endDay = parseInt(match[4]);
+            const year = match[5] || new Date().getFullYear();
+
+            const startMonthIndex = MONTH_NAMES[startMonth];
+            const endMonthIndex = MONTH_NAMES[endMonth];
+
+            if (startMonthIndex === undefined || endMonthIndex === undefined) return null;
+
+            // Determine which month this payslip belongs to based on end date
+            // The end date's month is typically the target month
+            return {
+                startMonth: startMonthIndex,
+                startDay,
+                endMonth: endMonthIndex,
+                endDay,
+                year,
+                targetMonth: endMonthIndex,
+                coverageStr: coverageStr
+            };
+        }
+
+        // Parse amount from string (handles formats like "145,000.00", "-35,270.80", "₱ 109,729.20")
+        function parseAmount(str) {
+            if (!str) return 0;
+            // Remove currency symbols and spaces, keep negative sign
+            const cleaned = str.replace(/[₱,\s]/g, '');
+            const num = parseFloat(cleaned) || 0;
+            return Math.abs(num); // Return absolute value, we'll handle signs separately
+        }
+
+        // Main payslip parser
+        function parsePayslip() {
+            const text = document.getElementById('payslipText').value.trim();
+
+            if (!text) {
+                alert('Please paste your payslip text.');
+                return;
+            }
+
+            // Parse coverage
+            const coverageMatch = text.match(/Coverage[:\s]*(.+?)(?:\n|$)/i);
+            const coverageStr = coverageMatch ? coverageMatch[1].trim() : null;
+            const coverageInfo = parseCoverageDate(coverageStr);
+
+            // Parse amounts using regex patterns
+            const patterns = {
+                baseSalary: /(?:Period'?s?\s*Salary|Basic\s*(?:Pay|Salary)|TOTAL\s*BASIC\s*PAY)[:\s]*([0-9,.-]+)/i,
+                overtime: /(?:Overtime|OT)[:\s]*([0-9,.-]+)/i,
+                holidayPremium: /Holiday\s*Premiums?[:\s]*([0-9,.-]+)/i,
+                nightDiff: /Night\s*Differential[:\s]*([0-9,.-]+)/i,
+                totalEarnings: /TOTAL\s*EARNINGS[:\s]*([0-9,.-]+)/i,
+                sss: /SSS\s*contributions?[:\s]*([0-9,.-]+)/i,
+                philhealth: /(?:PHIC|PhilHealth)\s*contributions?[:\s]*([0-9,.-]+)/i,
+                pagibig: /(?:HDMF|Pag-?IBIG)\s*contributions?[:\s]*([0-9,.-]+)/i,
+                withholdingTax: /Withholding\s*Tax[:\s-]*([0-9,.-]+)/i,
+                netPay: /NET\s*PAY[₱\s]*([0-9,.-]+)/i
+            };
+
+            const parsed = {};
+            for (const [key, pattern] of Object.entries(patterns)) {
+                const match = text.match(pattern);
+                parsed[key] = match ? parseAmount(match[1]) : 0;
+            }
+
+            // Calculate totals
+            const totalContributions = parsed.sss + parsed.philhealth + parsed.pagibig;
+            const totalOT = parsed.overtime + parsed.holidayPremium + parsed.nightDiff;
+
+            // Use Period's Salary or fallback to Total Basic Pay calculation
+            let baseSalary = parsed.baseSalary;
+            if (!baseSalary && parsed.totalEarnings) {
+                baseSalary = parsed.totalEarnings - totalOT;
+            }
+
+            parsedPayslipData = {
+                baseSalary: baseSalary,
+                ot: totalOT,
+                bonus: 0, // Bonus typically not in regular payslip
+                contributions: totalContributions,
+                actualTax: parsed.withholdingTax,
+                coverage: coverageStr,
+                netPay: parsed.netPay
+            };
+
+            detectedMonthIndex = coverageInfo ? coverageInfo.targetMonth : null;
+
+            // Show step 2 with preview
+            showParsedPreview(coverageInfo);
+        }
+
+        function showParsedPreview(coverageInfo) {
+            document.getElementById('parseStep1').classList.add('hidden');
+            document.getElementById('parseStep2').classList.remove('hidden');
+
+            // Build preview HTML
+            const preview = document.getElementById('parsedPreview');
+            preview.innerHTML = `
+                <div class="bg-blue-50 rounded-lg p-4">
+                    <h3 class="font-medium text-gray-800 mb-3">Parsed Values:</h3>
+                    <div class="grid grid-cols-2 gap-2 text-sm">
+                        <div class="text-gray-600">Base Salary:</div>
+                        <div class="font-medium">${formatCurrency(parsedPayslipData.baseSalary)}</div>
+                        <div class="text-gray-600">OT/Premiums:</div>
+                        <div class="font-medium">${formatCurrency(parsedPayslipData.ot)}</div>
+                        <div class="text-gray-600">Contributions (SSS/PHIC/HDMF):</div>
+                        <div class="font-medium">${formatCurrency(parsedPayslipData.contributions)}</div>
+                        <div class="text-gray-600">Withholding Tax:</div>
+                        <div class="font-medium">${formatCurrency(parsedPayslipData.actualTax)}</div>
+                        <div class="text-gray-600 border-t pt-2">Net Pay (reference):</div>
+                        <div class="font-medium border-t pt-2">${formatCurrency(parsedPayslipData.netPay)}</div>
+                    </div>
+                </div>
+            `;
+
+            // Setup month dropdown
+            const monthSelect = document.getElementById('targetMonthSelect');
+            const coverageInfoEl = document.getElementById('detectedCoverageInfo');
+            const monthHint = document.getElementById('monthHint');
+
+            if (coverageInfo && detectedMonthIndex !== null) {
+                // Coverage detected - show info and pre-select month
+                coverageInfoEl.classList.remove('hidden');
+                monthHint.classList.remove('hidden');
+                document.getElementById('detectedCoverage').textContent = coverageInfo.coverageStr;
+                monthSelect.value = detectedMonthIndex;
+            } else {
+                // Coverage not detected - hide info, default to current month
+                coverageInfoEl.classList.add('hidden');
+                monthHint.classList.add('hidden');
+                monthSelect.value = new Date().getMonth();
+            }
+        }
+
+        function applyParsedData() {
+            // Always read from dropdown (user can override auto-detected month)
+            const targetMonth = parseInt(document.getElementById('targetMonthSelect').value);
+
+            const data = getData();
+            const existingRow = data[targetMonth];
+
+            // Check if row has existing data
+            const hasExistingData = existingRow.baseSalary > 0 ||
+                                    existingRow.ot > 0 ||
+                                    existingRow.bonus > 0 ||
+                                    existingRow.contributions > 0 ||
+                                    existingRow.actualTax > 0;
+
+            if (hasExistingData) {
+                // Show confirmation step
+                showConfirmationStep(targetMonth, existingRow);
+            } else {
+                // Apply directly
+                applyDataToMonth(targetMonth, 'replace');
+            }
+        }
+
+        function showConfirmationStep(monthIndex, existingRow) {
+            document.getElementById('parseStep2').classList.add('hidden');
+            document.getElementById('parseStep3').classList.remove('hidden');
+
+            document.getElementById('confirmMonth').textContent = MONTHS[monthIndex];
+
+            const preview = document.getElementById('existingDataPreview');
+            preview.innerHTML = `
+                <div class="grid grid-cols-3 gap-2">
+                    <div class="font-medium text-gray-700">Field</div>
+                    <div class="font-medium text-gray-700">Current</div>
+                    <div class="font-medium text-gray-700">New</div>
+
+                    <div>Base Salary</div>
+                    <div>${formatCurrency(existingRow.baseSalary)}</div>
+                    <div class="text-blue-600">${formatCurrency(parsedPayslipData.baseSalary)}</div>
+
+                    <div>OT</div>
+                    <div>${formatCurrency(existingRow.ot)}</div>
+                    <div class="text-blue-600">${formatCurrency(parsedPayslipData.ot)}</div>
+
+                    <div>Contributions</div>
+                    <div>${formatCurrency(existingRow.contributions)}</div>
+                    <div class="text-blue-600">${formatCurrency(parsedPayslipData.contributions)}</div>
+
+                    <div>Actual Tax</div>
+                    <div>${formatCurrency(existingRow.actualTax)}</div>
+                    <div class="text-blue-600">${formatCurrency(parsedPayslipData.actualTax)}</div>
+                </div>
+                <p class="mt-3 text-xs text-gray-500">
+                    <strong>Replace:</strong> Overwrites all values with new data.<br>
+                    <strong>Add to Existing:</strong> Adds new values to current values (useful for semi-monthly payslips).
+                </p>
+            `;
+
+            // Store target month for confirmation
+            parsedPayslipData.targetMonth = monthIndex;
+        }
+
+        function confirmApply(mode) {
+            const targetMonth = parsedPayslipData.targetMonth;
+            applyDataToMonth(targetMonth, mode);
+        }
+
+        function applyDataToMonth(monthIndex, mode) {
+            const data = getData();
+
+            if (mode === 'replace') {
+                data[monthIndex].baseSalary = parsedPayslipData.baseSalary;
+                data[monthIndex].ot = parsedPayslipData.ot;
+                data[monthIndex].contributions = parsedPayslipData.contributions;
+                data[monthIndex].actualTax = parsedPayslipData.actualTax;
+                if (parsedPayslipData.coverage) {
+                    data[monthIndex].remarks = parsedPayslipData.coverage;
+                }
+            } else if (mode === 'append') {
+                data[monthIndex].baseSalary += parsedPayslipData.baseSalary;
+                data[monthIndex].ot += parsedPayslipData.ot;
+                data[monthIndex].contributions += parsedPayslipData.contributions;
+                data[monthIndex].actualTax += parsedPayslipData.actualTax;
+                if (parsedPayslipData.coverage) {
+                    const existingRemarks = data[monthIndex].remarks;
+                    data[monthIndex].remarks = existingRemarks
+                        ? `${existingRemarks}; ${parsedPayslipData.coverage}`
+                        : parsedPayslipData.coverage;
+                }
+            }
+
+            saveData(data);
+            renderTable(); // Re-render to update input values
+            closePayslipModal();
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', renderTable);
+    </script>
+</body>
+</html>
